@@ -163,6 +163,34 @@ template <typename T> struct vector {
 		size = 0;
 	}
 
+	using RealType = std::common_type_t<T, double>;
+	// 自動推導最適合的浮點數回傳型別（int/float -> double, long double -> long double）
+	RealType len() const
+	{
+		static_assert(std::is_arithmetic_v<T>, "Vector element type T must be numeric.");
+
+		RealType max_val = 0;
+		for (int i = 0; i < this->size; ++i) {
+			RealType abs_val = std::abs(static_cast<RealType>(this->data[i]));
+			// 先轉型為浮點數再取絕對值，避免最小負整數（如 INT_MIN）直接取絕對值時發生溢位
+			if (abs_val > max_val) {
+				max_val = abs_val;
+			}
+		}
+
+		if (max_val == 0 || std::isinf(max_val)) {
+			return max_val;
+		}
+
+		RealType sum_square = 0;
+		for (int i = 0; i < this->size; ++i) {
+			RealType temp = static_cast<RealType>(this->data[i]) / max_val;
+			sum_square += temp * temp;
+		}
+
+		return max_val * std::sqrt(sum_square);
+	}
+
 	// ---- 迭代器定義與函式 ----
 
 	// 定義迭代器別名，這讓外部能使用 xdd::vector<T>::iterator
@@ -197,7 +225,13 @@ template <typename T> using matrix = vector<vector<T> >;
 //matrix*matrix
 template <typename T> matrix<T> matrixMulti(const matrix<T> &A, const matrix<T> &B)
 {
-	int colA = A[0].size;
+	int colA;
+	if (A.size == 0) {
+		colA = 0;
+	} else {
+		colA = A[0].size;
+	}
+
 	int rowB = B.size;
 	if (colA == 0 || rowB == 0 || colA != rowB) {
 		std::cout << "Column A=" << colA << ", row B=" << rowB << std::endl;
@@ -205,12 +239,12 @@ template <typename T> matrix<T> matrixMulti(const matrix<T> &A, const matrix<T> 
 	}
 	int rowA = A.size;
 	int colB = B[0].size;
-	matrix<T> result(rowA, vector<T>(colB, NAN));
+	matrix<T> result(rowA, vector<T>(colB, T()));
 	for (int i = 0; i < rowA; i++) {
 		for (int k = 0; k < colA; k++) {
 			T r = A[i][k];
 			for (int j = 0; j < colB; j++) {
-				result[i][j] = r * B[k][j];
+				result[i][j] += r * B[k][j];
 			}
 		}
 	}
@@ -257,6 +291,36 @@ template <typename T> vector<T> matrixMulti(const vector<T> &V, const matrix<T> 
 		}
 	}
 	return result;
+}
+
+template <typename T> void transformInPlace(matrix<T> &M)
+{
+	if (M.size == 0 || M.size != M[0].size) {
+		throw std::invalid_argument("In-place transpose requires a square matrix.");
+	}
+	for (int i = 0; i < M.size; i++) {
+		for (int j = i + 1; j < M.size; j++) {
+			std::swap(M[i][j], M[j][i]);
+		}
+	}
+}
+
+template <typename T> matrix<T> transpose(const matrix<T> &M)
+{
+	if (M.size == 0)
+		return matrix<T>(0);
+
+	int row = M.size;
+	int col = M[0].size;
+	// 轉置後的維度變成 col * row
+	matrix<T> res(col, vector<T>(row));
+
+	for (int i = 0; i < row; i++) {
+		for (int j = 0; j < col; j++) {
+			res[j][i] = M[i][j];
+		}
+	}
+	return res;
 }
 
 template <typename T> void printVector(const vector<T> &V)
