@@ -85,7 +85,7 @@ vector<double> backSub(const matrix<double> &A, const vector<double> &b)
 	vector<double> value(row, NAN);
 	// 這是用來算出數值的向量 沒有處理因為row change造成的錯位
 
-	vector<double> x(row, NAN); // 這是要回傳的向量 需要重新排序
+	//vector<double> x(row, NAN); // 這是要回傳的向量 需要重新排序
 	for (int i = row - 1; i > (-1); i--) { // 由下往上
 		temp_b = b[i];
 		for (int j = i + 1; j < col; j++) { //起點是第i row第i+1 col
