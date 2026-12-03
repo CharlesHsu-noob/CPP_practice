@@ -74,7 +74,7 @@ vector<int> GE(matrix<double> &A)
 //return pivot column
 vector<int> backGE(matrix<double> &A, vector<int> &freeCol)
 {
-	double tolerance = 1e-9;
+	double tol = 1e-9;
 	/*CR分解不需要row change*/
 	int row, col;
 	row = A.size;
@@ -93,7 +93,7 @@ vector<int> backGE(matrix<double> &A, vector<int> &freeCol)
 		int currentCol = pivotCol[i];
 		double pivot = A[currentRow][currentCol];
 		int count = currentRow;
-		while (std::fabs(pivot) < tolerance && (count - 1) > (-1)) {
+		while (std::fabs(pivot) < tol && (count - 1) > (-1)) {
 			A[count][currentCol] = 0;
 			count--;
 			pivot = A[count][currentCol];
@@ -102,7 +102,8 @@ vector<int> backGE(matrix<double> &A, vector<int> &freeCol)
 
 		for (int j = currentRow - 1; j > (-1); j--) {
 			double elim = A[j][currentCol];
-			if (elim == 0) {
+			if (std::fabs(elim) < tol) {
+				A[j][currentCol] = 0.0;
 				continue;
 			}
 			double multiplier = elim / pivot;
@@ -300,6 +301,7 @@ void UbackSub(const matrix<double> &A, const vector<double> &b, vector<double> &
 
 void LUdecompose(matrix<double> &A, vector<int> &P_idx)
 {
+	double tol = 1e-9;
 	int row = A.size;
 	int col = A[0].size;
 	int GE_level;
@@ -317,11 +319,11 @@ void LUdecompose(matrix<double> &A, vector<int> &P_idx)
          * */
 		double pivot = A[i][i];
 		int count = i;
-		while (pivot == 0 && (count + 1) < row) {
+		while (std::fabs(pivot) <= tol && (count + 1) < row) {
 			count++;
 			pivot = A[count][i];
 		}
-		if (std::fabs(pivot) <= 1e-9) {
+		if (std::fabs(pivot) <= tol) {
 			continue;
 		}
 		if (count != i) {
@@ -393,27 +395,31 @@ matrix<double> inverse(matrix<double> A_copy)
 }
 
 //solve linear system
-bool isLinearSysSolvable(const matrix<double> &M)
+int isLinearSysSolvable(const matrix<double> &M, const vector<double> &v)
 {
-	int a = 0;
+	double tol = 1e-9;
 	int row = M.size;
 	int col = M[0].size;
-	//在GE後執行
-	//從最後一個row開始檢查可以最小化計算時間
-	//此時M是upper triangular,只需要從M[i][i]開始檢查
-	for (int i = row - 1; i > (-1); i--) {
-		a = -1; //先預設無解
+
+	for (int i = row - 1; i >= 0; i--) {
+		bool isZeroRow = true;
+
 		for (int j = i; j < col; j++) {
-			if (std::abs(M[i][j]) > 1e-9) {
-				a = 1;
+			if (std::fabs(M[i][j]) > tol) {
+				isZeroRow = false;
 				break;
 			}
 		}
-		if (a == -1) {
-			return false;
+
+		if (isZeroRow) {
+			if (std::fabs(v[i]) > tol) {
+				return -1; // no solution
+			}
+			return 0; // infinite solutions
 		}
 	}
-	return true;
+
+	return 1; // unique solution
 }
 
 void extendedMatrixGE(matrix<double> &A, vector<int> &P, vector<double> &b)
@@ -450,6 +456,7 @@ void extendedMatrixGE(matrix<double> &A, vector<int> &P, vector<double> &b)
 		for (int j = i + 1; j < row; j++) {
 			double elim = A[j][i];
 			if (std::fabs(elim) < 1e-9) {
+				A[j][i] = 0.0;
 				continue;
 			}
 			double multiplier = elim / pivot;
@@ -504,7 +511,7 @@ vector<double> solLinearSys(matrix<double> &A, vector<double> &b)
 
 	extendedMatrixGE(A, P, b);
 
-	if (!isLinearSysSolvable(A)) {
+	if (isLinearSysSolvable(A, b) != 1) {
 		std::cout << "This matrix is not solvable or has infinite solution!" << std::endl;
 		std::cout << "R_0 of A:" << std::endl;
 		printMatrix(A);
@@ -523,7 +530,7 @@ vector<double> solLinearSys(matrix<double> &A, vector<double> &b)
 std::pair<matrix<double>, matrix<double> > getMuAndR(const matrix<double> &M)
 {
 	//Because R is an upper triangular matrix,
-	//we can use its downer part to store mu vector.
+	//we can use its lower part to store mu vector.
 	int row = M.size;
 	int col = M[0].size;
 	if (row < col) {
@@ -578,7 +585,7 @@ std::pair<matrix<double>, matrix<double> > getMuAndR(const matrix<double> &M)
 
 matrix<double> getH(const vector<double> &mu)
 {
-	//H=I-mu*mu^T
+	//H=I-2mu*mu^T
 	int size = mu.size;
 	matrix<double> H(size, vector<double>(size, 0.0));
 	for (int i = 0; i < size; i++) { //row index
@@ -660,7 +667,7 @@ vector<double> getLeastSqrtSol(const std::pair<matrix<double>, matrix<double> > 
 			       const vector<double> &v)
 {
 	// Requires:
-	// 1. M.rows > M.cols
+	// 1. M.rows >= M.cols
 	// 2. M has full column rank
 	// 3. v.size == M.rows
 	const auto &[mu, R] = MuAndR;
