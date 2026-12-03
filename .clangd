@@ -1,4 +1,9 @@
 If:
-  PathMatch: include/my_complex\\.h
+  PathMatch: include/my_complex\.h
 CompileFlags:
   Add: [-xc++, -std=c++20]
+---
+If:
+  PathMatch: .*\.tpp
+CompileFlags:
+  Add: [-x, c++-header]
