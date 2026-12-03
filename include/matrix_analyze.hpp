@@ -25,7 +25,7 @@ void solInverseVector(const matrix<double> &LU, const vector<int> &P_idx, matrix
 matrix<double> inverse(matrix<double> A_copy);
 
 // Solve linear system
-bool isLinearSysSolvable(const matrix<double> &M);
+int isLinearSysSolvable(const matrix<double> &M, const vector<double> &v);
 void extendedMatrixGE(matrix<double> &A, vector<int> &P, vector<double> &b);
 vector<double> backSub(const matrix<double> &A, const vector<double> &b);
 void debugInfo(const matrix<double> &A, const vector<int> &P, const vector<double> &b);
